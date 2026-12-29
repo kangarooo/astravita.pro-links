@@ -1,0 +1,107 @@
+/* Editor, explainer and BuddyPress lists. Takes text colour from the theme, light or dark. */
+.avl{
+	--avl-accent:var(--gold,#a8641a);--avl-on-accent:var(--ink,#fff);
+	--avl-soft:color-mix(in srgb,currentColor 7%,transparent);
+	--avl-line:color-mix(in srgb,currentColor 20%,transparent);
+	--avl-dim:color-mix(in srgb,currentColor 72%,transparent);
+	line-height:1.5;
+}
+.avl *{box-sizing:border-box}
+.avl [hidden]{display:none!important}
+.avl p,.avl h2,.avl h3{margin:0}
+.avl h2{font-size:1.35rem;line-height:1.3}
+.avl h3{font-size:1.1rem;line-height:1.35}
+.avl :focus-visible{outline:2px solid var(--avl-accent);outline-offset:2px}
+
+.avl .avl-btn.avl-btn{display:inline-flex;align-items:center;justify-content:center;width:auto;min-height:44px;margin:0;padding:.45em 1.15em;border-radius:99px;border:1px solid var(--avl-line);background:transparent;box-shadow:none;color:inherit!important;font:inherit;font-weight:600;line-height:1.3;letter-spacing:0!important;text-transform:none!important;text-decoration:none;cursor:pointer;transition:background .15s,border-color .15s}
+.avl .avl-btn.avl-btn:hover{border-color:var(--avl-accent);background:var(--avl-soft)}
+.avl .avl-btn--main.avl-btn--main{background:var(--avl-accent);border-color:var(--avl-accent);color:var(--avl-on-accent)!important}
+.avl .avl-btn--main.avl-btn--main:hover{background:var(--avl-accent);filter:brightness(1.08)}
+.avl .avl-btn[disabled]{opacity:.55;cursor:wait}
+.avl .avl-sq.avl-sq{width:44px;padding:0;border-color:transparent}
+.avl .avl-sq[disabled]{opacity:.3;cursor:default}
+.avl .avl-text.avl-text{display:inline-block;border:0;padding:.4em 0;text-decoration:underline!important;text-decoration-color:var(--avl-accent)!important;text-underline-offset:.25em;font-weight:400;border-radius:4px}
+.avl .avl-text.avl-text:hover{background:none;text-decoration-thickness:2px}
+.avl-do{display:flex;flex-wrap:wrap;gap:.6rem;align-items:center}
+.avl-dim{color:var(--avl-dim);font-size:.94rem}
+.avl-error{color:var(--red,#c4162a);font-weight:600}
+
+/* Explainer */
+.avl-explain{display:grid;gap:1.4rem;max-width:44rem}
+.avl-lead{font-size:1.25rem}
+.avl-sample{padding:1.1rem 1.3rem;border:1px solid var(--avl-line);border-radius:16px;background:var(--avl-soft);font-size:clamp(1.05rem,4.5vw,1.6rem);overflow-wrap:anywhere}
+.avl-sample b{color:var(--avl-accent)}
+.avl-explain ol{margin:0;padding-left:1.4em;display:grid;gap:.5rem}
+
+/* My pages */
+.avl-mine{list-style:none;margin:1.2rem 0 1.5rem;padding:0;border-top:1px solid var(--avl-line)}
+.avl-mine>li{display:grid;gap:.5rem;margin:0;padding:1.1rem 0;list-style:none;border-bottom:1px solid var(--avl-line)}
+.avl-mine a:not(.avl-btn){overflow-wrap:anywhere}
+.avl-tag{display:inline-block;padding:.1em .65em;border:1px solid var(--avl-line);border-radius:99px;font-size:.84rem;font-weight:400}
+.avl-qr{display:grid;gap:.6rem;justify-items:start}
+.avl-qr svg{display:block;width:200px;height:200px;border-radius:8px;background:#fff}
+
+/* Editor */
+.avl-edit{display:grid;gap:2rem;align-items:start}
+.avl-form{display:grid;grid-template-columns:minmax(0,1fr);gap:2rem;min-width:0;margin:0;container-type:inline-size}
+.avl-part{display:grid;grid-template-columns:minmax(0,1fr);gap:1rem;min-width:0;margin:0;padding:0;border:0}
+.avl-part>h2{padding-top:1.4rem;border-top:1px solid var(--avl-line)}
+.avl label{display:grid;gap:.35rem;margin:0;font-weight:600}
+.avl .avl-check{display:flex;align-items:center;gap:.65rem;min-height:36px;font-weight:400}
+.avl input:not([type=checkbox],[type=radio],[type=color],[type=file]),.avl textarea,.avl select{width:100%;min-height:46px;margin:0;padding:.55rem .85rem;border:1px solid var(--avl-line);border-radius:12px;background:var(--avl-soft);color:inherit;font:inherit;font-weight:400}
+.avl option{color:#111;background:#fff}
+.avl input[type=checkbox]{width:20px;height:20px;margin:0;flex:none;accent-color:var(--avl-accent)}
+.avl input[type=datetime-local]{color-scheme:light dark}
+.avl input[type=color]{flex:none;width:56px!important;height:44px;padding:3px!important;border:1px solid var(--avl-line);border-radius:12px;background:var(--avl-soft);cursor:pointer}
+.avl-name{display:flex;align-items:center;border:1px solid var(--avl-line);border-radius:12px;background:var(--avl-soft)}
+.avl-name span{padding-left:.85rem;color:var(--avl-dim);font-weight:400;white-space:nowrap}
+.avl .avl-name input.avl-name-in{flex:1;min-width:6rem;padding-left:0!important;border:0!important;background:none!important}
+.avl-name:focus-within{outline:2px solid var(--avl-accent);outline-offset:2px}
+.avl .avl-name input:focus-visible{outline:0}
+
+.avl-list{display:grid;gap:.7rem;margin:0;padding:0;list-style:none}
+.avl-list>li{display:grid;grid-template-columns:auto minmax(0,1fr);gap:.2rem .5rem;margin:0;padding:.7rem .8rem .8rem .4rem;border:1px solid var(--avl-line);border-radius:16px;background:var(--avl-soft);list-style:none}
+.avl-list>li.is-moving{opacity:.45}
+.avl-list>li.is-wrong{border-color:var(--red,#c4162a)}
+.avl-grip{display:grid;place-items:center;width:32px;min-height:44px;color:var(--avl-dim);cursor:grab;touch-action:none;user-select:none;font-size:1.2rem;line-height:1}
+.avl-body{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem;min-width:0}
+.avl-top{display:flex;align-items:center;gap:.1rem}
+.avl-top b{flex:1;font-size:.94rem;color:var(--avl-dim);font-weight:600}
+.avl-two{display:grid;grid-template-columns:minmax(0,1fr);gap:.6rem;align-items:end}
+.avl-body details{display:grid}
+.avl-body summary{min-height:36px;padding:.35rem 0;cursor:pointer}
+.avl-more{display:grid;gap:.8rem;padding:.4rem 0 .2rem}
+
+.avl-looks{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:.6rem}
+.avl .avl-look{position:relative;display:grid;gap:.35rem;font-weight:400;font-size:.94rem;text-align:center;cursor:pointer}
+.avl-look input{position:absolute;opacity:0}
+.avl-look i{display:grid;align-content:center;gap:6px;height:92px;padding:0 14px;border-radius:14px;border:1px solid var(--avl-line)}
+.avl-look i::before,.avl-look i::after{content:"";height:13px;border-radius:9px;background:var(--b)}
+.avl-look i::before{background:var(--a)}
+.avl-look input:checked+i{outline:3px solid var(--avl-accent);outline-offset:3px}
+.avl-look input:focus-visible+i{outline:3px solid currentColor;outline-offset:3px}
+.avl-look .is-night{background:#060915;--a:#f0c06a;--b:#2a3358}.avl-look .is-josta{background:#8d1a2b;--a:#fff6ec;--b:#c65a64}.avl-look .is-birch{background:#f7f8f6;--a:#1f6b3a;--b:#15181a}
+.avl-look .is-amber{background:#f2a11f;--a:#2a1503;--b:#ffc557}.avl-look .is-sea{background:#c9dbe3;--a:#0d4a63;--b:#e4eef2}.avl-look .is-rye{background:#1c3a2a;--a:#f2d45c;--b:#4a7a55}
+
+.avl-save{position:sticky;bottom:0;z-index:3;display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;padding:.9rem 0;border-top:1px solid var(--avl-line);background:var(--avl-ground,Canvas)}
+.avl-say{flex:1 1 14rem;overflow-wrap:anywhere}
+.avl-see{display:grid;gap:.6rem;justify-items:center}
+.avl-see iframe{width:100%;max-width:340px;height:640px;border:8px solid #11131a;border-radius:36px;background:#fff;box-shadow:0 0 0 1px var(--avl-line)}
+@container (min-width:520px){.avl-two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+@media (min-width:960px){.avl-edit{grid-template-columns:minmax(0,1fr) 340px}.avl-see{position:sticky;top:110px}}
+
+/* BuddyPress */
+.avl-under{display:flex;flex-wrap:wrap;gap:.2rem 1rem;font-weight:600;overflow-wrap:anywhere}
+.avl-profile{display:grid;gap:1.8rem}
+.avl-card header{display:flex;gap:.9rem;align-items:center;margin-bottom:.8rem}
+
+.avl .avl-card h3,.avl .avl-card header p{margin:0!important}
+.avl-card header p{color:var(--avl-dim);font-size:.94rem}
+.avl-small{display:grid;place-items:center;flex:none;width:56px;height:56px;border-radius:50%;object-fit:cover;background:var(--avl-accent);color:var(--avl-on-accent)!important;font-size:1.4rem;font-weight:700}
+.avl .avl-card ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:.5rem}
+.avl .avl-card li{list-style:none;margin:0;padding:0;border:0}
+.avl .avl-card li a{display:grid;align-content:center;min-height:60px;height:100%;padding:.55rem 1rem;border:1px solid var(--avl-line);border-radius:14px;background:var(--avl-soft);color:inherit;text-decoration:none;overflow-wrap:anywhere;transition:border-color .15s}
+.avl .avl-card li a:hover{border-color:var(--avl-accent)}
+.avl-card li span{font-weight:600}
+.avl-card li small{color:var(--avl-dim);font-size:.86rem}
+.avl .avl-card .is-star a{border-color:var(--avl-accent)}
