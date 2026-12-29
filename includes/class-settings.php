@@ -9,6 +9,8 @@ final class AVL_Settings {
 		'max_pages'   => 5,
 		'reserved'    => '',
 		'blocked'     => '',
+		'check_sites' => 1,
+		'shorteners'  => 0,
 	);
 
 	const MAX_BLOCKS = 100;
@@ -34,6 +36,8 @@ final class AVL_Settings {
 			'max_pages'   => max( 1, min( 100, (int) ( $in['max_pages'] ?? 5 ) ) ),
 			'reserved'    => implode( "\n", self::lines( (string) ( $in['reserved'] ?? '' ) ) ),
 			'blocked'     => implode( "\n", self::lines( (string) ( $in['blocked'] ?? '' ) ) ),
+			'check_sites' => empty( $in['check_sites'] ) ? 0 : 1,
+			'shorteners'  => empty( $in['shorteners'] ) ? 0 : 1,
 		);
 	}
 
@@ -89,6 +93,11 @@ final class AVL_Settings {
 		}
 		if ( $page || self::is_editor( $user_id ) ) {
 			return '';
+		}
+		// An old name still leads to its page, and the name of a deleted page is kept for its owner for some time.
+		$held = AVL_Store::held( $name );
+		if ( $held ) {
+			return $held->user_id === $user_id ? '' : __( 'This name is already taken.', 'astravita-links' );
 		}
 		if ( in_array( $name, apply_filters( 'avl_reserved_names', array_merge( self::RESERVED, self::lines( (string) self::get( 'reserved' ) ) ) ), true ) ) {
 			return __( 'This name is reserved. If it is yours, write to us.', 'astravita-links' );

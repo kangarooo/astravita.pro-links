@@ -5,9 +5,10 @@ Link pages for members, like Linktree, at **`astravita.pro/@name`**. One WordPre
 - **`/links/`** (made on activation): explains link pages to visitors; members make and change theirs. Shortcode `[astravita_links]`.
 - **For anyone:** person, group, project, party, NGO, business, event. One member can have several pages (5 by default).
 - **What can be on a page:** links, social networks, headings, text, and players for YouTube, Vimeo and Spotify. Links can have a small text, stand out, and show only between two dates.
-- **Editor:** live preview, drag or arrows to move, paste many links at once, 6 looks, own colour, picture, QR code.
+- **Editor:** live preview, drag or arrows to move, paste many links at once, 6 looks with living backgrounds, own colour, picture, QR code. On a phone the preview opens over the form.
 - **Numbers:** views and opened links for 30 days. Only daily totals; nothing about the visitor is stored.
-- **Leaving is easy:** members download their links at any time.
+- **Contacts:** a page with a phone or email offers "Save contact to phone" (`/@name/contact.vcf`).
+- **Leaving is easy:** members download their links at any time, and can fill in a page from that file.
 - **Languages:** English and Latvian.
 
 ## BuddyPress
@@ -23,12 +24,16 @@ Used only when BuddyPress is on.
 
 - The page always shows which website a link leads to. There is no redirect in between.
 - Only web addresses, emails and phone numbers. Script links, IP addresses, local addresses and `name@otherwebsite` tricks are refused.
+- **Dangerous websites are refused.** Cloudflare's free protective DNS is asked when a page is saved, and saved links are checked again by the daily task (200 pages a day). A link that turned bad is hidden and moderators are told. Only the website's name is sent.
+- Short links such as bit.ly are refused, because they hide where they lead. Both can be changed in **Link page settings**.
+- **Printed QR codes stay safe.** After a rename the last 3 old addresses lead to the page. After deleting, the name is kept for its owner for 90 days.
+- Two open windows cannot overwrite each other.
 - One name has one owner, and the database enforces it. Usernames of other members, names of other members' sites, Latvian cities, authorities, banks and big brands cannot be taken. Editors can give them out.
 - Kids accounts, and members limited by AstraVita ID, cannot make pages. Same rule as in AstraVita Vote.
 - Everyone can report a page. Editors check it in **wp-admin → AstraVita → Link pages**.
 - Nothing is loaded from other websites until a visitor starts a player.
 
-**Limits:** links are not checked against lists of dangerous websites; the filter `avl_check_url` is there for it. Someone can inflate the numbers on purpose, so do not pay by them. On a multisite, activate it on the main site only.
+**Limits:** the check knows whole websites, not one bad page on a good website, and links are allowed when Cloudflare does not answer. Someone can inflate the numbers on purpose, so do not pay by them. On a multisite, activate it on the main site only.
 
 ## For other plugins
 

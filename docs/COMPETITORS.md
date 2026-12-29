@@ -27,7 +27,7 @@ Places 1–10 are from the [influencers.club study](https://influencers.club/blo
 | 17 | hoo.be | – | Media-rich pages | Yes | $5/mo |
 | 18 | Bio.link | – | Simple and free | Yes | not checked |
 | 19 | solo.to | – | Small and cheap | 25 links | $1/mo |
-| 20 | Hopp by Wix | – | Ready looks | Yes | not checked |
+| 20 | Hopp by Wix (closing) | – | Ready looks | Yes | not checked |
 | 21 | Start Page (Buffer) | – | Part of a planning tool | not checked | not checked |
 | 22 | Shorby | – | Messengers, feeds, teams | No | $12/mo |
 | 23 | Replug | – | Short links, advertising pixels | 2 pages | $9/mo |
@@ -36,7 +36,7 @@ Places 1–10 are from the [influencers.club study](https://influencers.club/blo
 
 Sources for prices: [SendPulse](https://sendpulse.com/blog/linktree-alternatives) (Jul 2026), [Hostinger](https://www.hostinger.com/uk/tutorials/linktree-alternatives/) (Sep 2026), [InBio](https://in.bio/compare) (Oct 2026), [Subrupt](https://subrupt.com/best/link-in-bio). All of them except Subrupt sell a competing product.
 
-**Closed:** Koji (Jan 2024), Snipfeed (joined Planoly, 2024), Shopify Linkpop (Jul 2025), Bento (Feb 2026), Tap Bio (Oct 2026). [Source](https://in.bio/blog/link-in-bio-tools-shut-down)
+**Closed:** Koji (Jan 2024), GoDaddy Studio Link in Bio (Jan 2025), Shopify Linkpop (Jul 2025), Bento (Feb 2026), Tap Bio (Oct 2026). Hopp by Wix is closing. [Source](https://in.bio/blog/link-in-bio-tools-shut-down)
 
 ## WordPress plugins
 
@@ -53,5 +53,7 @@ BioLinks, Gulo Link-in-Bio, Link in Bio Creator, WP MyLinks, Bio Links and other
 | Numbers | Yes, longer history often paid | 30 days |
 | Pages for groups, parties, NGOs | As separate accounts | Yes, from one account |
 | Member's network profile shows the links | No | Yes |
-| Download everything | Rare; closed services deleted pages | Yes |
+| Download everything | Often missing when services closed | Yes |
+| Save contact to phone | not checked | Yes |
+| Refuses known scam websites | not checked | Yes |
 | Selling, tips, email lists, own domain | Often paid | Not yet |

@@ -20,7 +20,7 @@ seen() { curl -s -b $D/$1 "$SITE$2"; }
 A='Mozilla/5.0 (X11; Linux) Firefox/140'
 hit() { curl -s -A "${3:-$A}" -H 'Content-Type: application/json' -d "{\"link\":\"$2\"}" "$API/link-pages/$1/hit"; }
 
-ev 'global $wpdb; foreach($wpdb->get_col("SELECT id FROM {$wpdb->prefix}avl_pages") as $i) AVL_Store::delete($i); delete_option("avl_settings"); $wpdb->query("DELETE FROM $wpdb->options WHERE option_name LIKE \"%transient%avl_%\""); wp_cache_flush();'
+ev 'global $wpdb; foreach($wpdb->get_col("SELECT id FROM {$wpdb->prefix}avl_pages") as $i) AVL_Store::delete($i); $wpdb->query("DELETE FROM {$wpdb->prefix}avl_names"); delete_option("avl_settings"); $wpdb->query("DELETE FROM $wpdb->options WHERE option_name LIKE \"%transient%avl_%\""); wp_cache_flush();'
 for u in admin anna juris zane; do login $u; done
 
 # --- Making a page
@@ -74,6 +74,14 @@ check "$(bad 'https://bit.ly/abc')" avl_blocked "blocked website refused"
 check "$(bad 'https://x.bit.ly/abc')" avl_blocked "and its subdomain"
 check "$(as juris link-pages '{"name":"many","blocks":['"$(printf '{"type":"head","label":"x"},%.0s' $(seq 100))"'{"type":"head","label":"x"}]}' | j "d.get('code')")" avl_many "more than 100 rows refused"
 
+ev 'delete_option("avl_settings");'
+check "$(bad 'https://bit.ly/abc')" avl_short "short links refused by default"
+ev 'update_option("avl_settings",["check_sites"=>1]);'
+R=$(as juris link-pages '{"name":"bad-link","blocks":[{"type":"link"},{"type":"link","url":"example.com"},{"type":"link","url":"https://malware.testcategory.com/x"}]}')
+check "$(echo "$R" | j "d.get('code')")" avl_danger "dangerous website refused (needs internet)"
+check "$(echo "$R" | j "d['data']['row']")" 2 "and the right row is named"
+ev 'update_option("avl_settings",["max_pages"=>2]);'
+
 # --- Only my own
 check "$(as juris link-pages/$P '{"name":"stolen","blocks":[]}' | j "d.get('code')")" avl_own "another member cannot change the page"
 check "$(as juris link-pages/$P '{}' DELETE | j "d.get('code')")" avl_own "or delete it"
@@ -89,10 +97,38 @@ check "$(ev 'global $wpdb; echo $wpdb->get_var("SELECT COUNT(*) FROM {$wpdb->pre
 # --- Numbers
 L=$(echo "$r" | j "d['blocks'][0]['id']")
 hit $P ''; hit $P ''; hit $P $L; hit $P deadbeef; hit $P '' 'Googlebot/2.1'
-r=$(as anna link-pages/$P "$(echo "$r" | j "json.dumps({**d,'share':1})")")
+OLD=$(echo "$r" | j "json.dumps(d)")
+r=$(as anna link-pages/$P "$(echo "$r" | j "json.dumps({**d,'share':1,'about':'Hello again'})")")
+check "$(as anna link-pages/$P "$OLD" | j "d.get('code')")" avl_newer "an old window cannot overwrite newer changes"
+r=$(echo "$r" | j "json.dumps({k:v for k,v in d.items() if k!='version'})")
 check "$(echo "$r" | j "d['views']")" 2 "views counted, robots not"
 check "$(echo "$r" | j "d['opened']")" 1 "opened link counted, unknown link not"
 check "$(echo "$r" | j "d['blocks'][0]['id']")" "$L" "links keep their numbers after saving"
+
+# --- Names that were used before
+as juris link-pages/$(ev 'echo AVL_Store::by_name("juris")->id;') '{"name":"juris-new","status":"live","blocks":[]}' >/dev/null
+check "$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$SITE/@juris/")" "302 $SITE/@juris-new/" "old address leads to the new one"
+check "$(name zane second-page)" avl_name "taken name refused"
+for x in a1a b2b c3c d4d; do as juris link-pages/$(ev 'echo AVL_Store::of_user(get_user_by("login","juris")->ID)[1]->id;') "{\"name\":\"$x\",\"status\":\"live\",\"blocks\":[]}" >/dev/null; done
+check "$(code /@second-page/) $(code /@a1a/)" "404 302" "the last three old names are kept, not more"
+as juris link-pages/$(ev 'echo AVL_Store::by_name("d4d")->id;') '{}' DELETE >/dev/null
+check "$(name zane d4d)" avl_name "name of a deleted page is not given to others"
+check "$(name juris d4d)" d4d "but its owner can take it again"
+ev 'global $wpdb; AVL_Store::delete(AVL_Store::by_name("d4d")->id); $wpdb->query("UPDATE {$wpdb->prefix}avl_names SET since=\"2020-01-01\" WHERE name=\"d4d\"");'
+check "$(name zane d4d)" d4d "after 90 days it is free"
+
+# --- Contact card
+V=$(curl -s "$SITE/@janis-berzins/contact.vcf")
+check "$(has "$V" 'TEL:+37120000000')$(has "$V" 'EMAIL:janis@example.com')" yesyes "contact card has the phone and email"
+check "$(has "$h" 'contact.vcf')" yes "page offers it"
+check "$(has "$(get /@juris-new/)" 'contact.vcf')" no "a page without contacts does not"
+
+# --- A website that turned bad later
+ev 'set_transient("avl_s_".md5("example.com"),"bad",60); update_option("avl_checked",0); do_action("avl_daily");'
+check "$(has "$(get /@janis-berzins/)" 'example.com/shop')$(has "$(get /@janis-berzins/)" 'mailto:janis')" noyes "daily check hides only the dangerous link"
+check "$(ev "echo AVL_Store::get($P)->reports;")" 1 "and tells the moderators"
+ev "delete_transient('avl_s_'.md5('example.com')); global \$wpdb; \$wpdb->update(AVL_Store::table('pages'),['reports'=>0,'report_text'=>''],['id'=>$P]);"
+as anna link-pages/$P "$(echo "$r" | j "json.dumps(d)")" >/dev/null
 
 # --- BuddyPress
 M=$(ev 'echo wp_make_link_relative(bp_members_get_user_url(get_user_by("login","anna")->ID));')
@@ -122,6 +158,11 @@ check "$(has "$(get "$GU")" "${GU}links/")" yes "and has the Links tab"
 ev "groups_edit_group_settings($G, 0, 'private');"
 check "$(has "$(get "$GU")" "${GU}links/")$(has "$(get "${GU}links/")" 'choir.example.com')" nono "a private group does not show them to outsiders"
 check "$(has "$(seen anna "$GU")" "${GU}links/")" yes "but to its members"
+
+A2=$(ev 'echo get_user_by("login","anna")->ID;')
+ev "groups_edit_group_settings($G, 0, 'public'); groups_join_group($G,1); \$m=new BP_Groups_Member(1,$G); \$m->promote('admin'); \$m=new BP_Groups_Member($A2,$G); \$m->demote();"
+check "$(ev "echo count(AVL_Store::of_group($G));")" 0 "someone who no longer runs the group no longer shows pages in it"
+ev "\$m=new BP_Groups_Member($A2,$G); \$m->promote('admin');"
 
 # --- Moderation
 check "$(curl -s -H 'Content-Type: application/json' -d '{"text":"This is a scam"}' $API/link-pages/$P/report | j "d.get('ok')")" True "visitor can report"

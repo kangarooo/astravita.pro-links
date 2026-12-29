@@ -4,7 +4,7 @@ defined( 'ABSPATH' ) || exit;
 /** Link pages and their numbers. One name belongs to one page: the database refuses a second one. */
 final class AVL_Store {
 
-	const DB    = '1';
+	const DB    = '2';
 	const KINDS = array( 'person', 'group', 'project', 'party', 'ngo', 'business', 'event', 'other' );
 	const LOOKS = array( 'night', 'josta', 'birch', 'amber', 'sea', 'rye' );
 
@@ -41,6 +41,8 @@ final class AVL_Store {
 			color varchar(7) NOT NULL DEFAULT '',
 			shape varchar(12) NOT NULL DEFAULT 'round',
 			on_profile tinyint(1) NOT NULL DEFAULT 1,
+			connect tinyint(1) NOT NULL DEFAULT 0,
+			moving tinyint(1) NOT NULL DEFAULT 1,
 			blocks longtext NOT NULL,
 			reports int(10) unsigned NOT NULL DEFAULT 0,
 			report_text text NOT NULL,
@@ -49,7 +51,16 @@ final class AVL_Store {
 			PRIMARY KEY  (id),
 			UNIQUE KEY one_name (name),
 			KEY user_id (user_id),
-			KEY group_id (group_id)
+			KEY group_id (group_id),
+			KEY reports (reports)
+		) $c;" );
+		dbDelta( 'CREATE TABLE ' . self::table( 'names' ) . " (
+			name varchar(30) NOT NULL,
+			page_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			user_id bigint(20) unsigned NOT NULL DEFAULT 0,
+			since datetime NOT NULL,
+			PRIMARY KEY  (name),
+			KEY page_id (page_id)
 		) $c;" );
 		dbDelta( 'CREATE TABLE ' . self::table( 'numbers' ) . " (
 			page_id bigint(20) unsigned NOT NULL,
@@ -83,7 +94,7 @@ final class AVL_Store {
 		if ( ! $r ) {
 			return null;
 		}
-		foreach ( array( 'id', 'user_id', 'group_id', 'on_profile', 'reports' ) as $k ) {
+		foreach ( array( 'id', 'user_id', 'group_id', 'on_profile', 'connect', 'moving', 'reports' ) as $k ) {
 			$r->$k = (int) $r->$k;
 		}
 		$r->blocks = json_decode( $r->blocks, true ) ?: array();
@@ -103,7 +114,13 @@ final class AVL_Store {
 	/** Every page of one member, for the member. */
 	public static function of_user( int $user_id ): array {
 		global $wpdb;
-		return array_map( array( __CLASS__, 'row' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'pages' ) . ' WHERE user_id = %d ORDER BY id', $user_id ) ) );
+		$rows = wp_cache_get( $user_id, 'avl_pages' ); // A profile asks three times.
+		if ( is_array( $rows ) ) {
+			return array_map( static fn( $r ) => clone $r, $rows );
+		}
+		$rows = array_map( array( __CLASS__, 'row' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'pages' ) . ' WHERE user_id = %d ORDER BY id', $user_id ) ) );
+		wp_cache_set( $user_id, $rows, 'avl_pages', HOUR_IN_SECONDS );
+		return array_map( static fn( $r ) => clone $r, $rows );
 	}
 
 	/** Pages of one member that everybody may see on the profile. */
@@ -114,7 +131,8 @@ final class AVL_Store {
 	public static function of_group( int $group_id ): array {
 		global $wpdb;
 		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'pages' ) . " WHERE group_id = %d AND status = 'live' ORDER BY id", $group_id ) );
-		return array_values( array_filter( array_map( array( __CLASS__, 'row' ), $rows ), array( __CLASS__, 'is_public' ) ) );
+		// Someone who no longer runs the group no longer shows pages in it.
+		return array_values( array_filter( array_map( array( __CLASS__, 'row' ), $rows ), static fn( $p ) => self::is_public( $p ) && AVL_BuddyPress::runs_group( $p->user_id, $group_id ) ) );
 	}
 
 	/** Pages of members marked as spam disappear together with the member. */
@@ -124,6 +142,9 @@ final class AVL_Store {
 
 	private static function is_active_user( int $user_id ): bool {
 		$user = get_userdata( $user_id );
+		if ( $user && class_exists( 'AVID_Kids' ) && AVID_Kids::is_kid( $user_id ) ) {
+			return false;
+		}
 		return $user && empty( $user->user_status ) && empty( $user->spam ) && empty( $user->deleted );
 	}
 
@@ -149,15 +170,40 @@ final class AVL_Store {
 		}
 		$page = self::get( $id );
 		self::forget_cached( $page );
+		$wpdb->delete( self::table( 'names' ), array( 'name' => $page->name ) );
 		if ( $old && $old->name !== $page->name ) {
 			self::forget_cached( $old );
+			self::keep_old_name( $old );
 		}
 		do_action( 'avl_page_saved', $page );
 		return $id;
 	}
 
 	private static function forget_cached( object $page ): void {
+		wp_cache_delete( $page->user_id, 'avl_pages' );
 		do_action( 'litespeed_purge_url', AVL_Page::url( $page ) );
+	}
+
+	/* Names that were used before. Printed QR codes and posters must not start leading to somebody else. */
+
+	const OLD_NAMES = 3;  // An old name leads to the page: the last three of them.
+	const HELD_DAYS = 90; // After deleting, only the same member can take the name.
+
+	private static function keep_old_name( object $old ): void {
+		global $wpdb;
+		$t = self::table( 'names' );
+		$wpdb->replace( $t, array( 'name' => $old->name, 'page_id' => $old->id, 'user_id' => $old->user_id, 'since' => current_time( 'mysql', true ) ) );
+		$extra = $wpdb->get_col( $wpdb->prepare( "SELECT name FROM $t WHERE page_id = %d ORDER BY since DESC, name LIMIT 100 OFFSET %d", $old->id, self::OLD_NAMES ) );
+		foreach ( $extra as $name ) {
+			$wpdb->delete( $t, array( 'name' => $name ) );
+		}
+	}
+
+	/** Who a used name belongs to: {page_id, user_id}. */
+	public static function held( string $name ): ?object {
+		global $wpdb;
+		$r = $wpdb->get_row( $wpdb->prepare( 'SELECT page_id, user_id FROM ' . self::table( 'names' ) . ' WHERE name = %s AND ( page_id > 0 OR since > %s )', $name, gmdate( 'Y-m-d H:i:s', time() - self::HELD_DAYS * DAY_IN_SECONDS ) ) );
+		return $r ? (object) array( 'page_id' => (int) $r->page_id, 'user_id' => (int) $r->user_id ) : null;
 	}
 
 	public static function delete( int $id ): void {
@@ -169,6 +215,9 @@ final class AVL_Store {
 		self::delete_picture( $page->picture );
 		$wpdb->delete( self::table( 'pages' ), array( 'id' => $id ) );
 		$wpdb->delete( self::table( 'numbers' ), array( 'page_id' => $id ) );
+		$now = current_time( 'mysql', true );
+		$wpdb->replace( self::table( 'names' ), array( 'name' => $page->name, 'page_id' => $id, 'user_id' => $page->user_id, 'since' => $now ) );
+		$wpdb->update( self::table( 'names' ), array( 'page_id' => 0, 'since' => $now ), array( 'page_id' => $id ) );
 		self::forget_cached( $page );
 		do_action( 'avl_page_deleted', $page );
 	}
@@ -177,6 +226,8 @@ final class AVL_Store {
 		foreach ( self::of_user( (int) $user_id ) as $page ) {
 			self::delete( $page->id );
 		}
+		global $wpdb;
+		$wpdb->update( self::table( 'names' ), array( 'user_id' => 0 ), array( 'user_id' => (int) $user_id ) );
 	}
 
 	/* Pictures: square, re-saved by WordPress, so hidden data such as the place of the photo is dropped. */
@@ -237,14 +288,38 @@ final class AVL_Store {
 		return array_map( 'intval', wp_list_pluck( $rows, 'n', 'link' ) );
 	}
 
+	/** Views on each of the last 30 days, oldest first. */
+	public static function views_by_day( int $page_id ): array {
+		global $wpdb;
+		$rows = $wpdb->get_results( $wpdb->prepare( 'SELECT day, n FROM ' . self::table( 'numbers' ) . " WHERE page_id = %d AND link = '' AND day > %s", $page_id, wp_date( 'Y-m-d', time() - 30 * DAY_IN_SECONDS ) ) );
+		$n    = wp_list_pluck( $rows, 'n', 'day' );
+		$out  = array();
+		for ( $i = 29; $i >= 0; $i-- ) {
+			$out[] = (int) ( $n[ wp_date( 'Y-m-d', time() - $i * DAY_IN_SECONDS ) ] ?? 0 );
+		}
+		return $out;
+	}
+
 	public static function forget_old_numbers(): void {
 		global $wpdb;
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . self::table( 'names' ) . ' WHERE page_id = 0 AND since < %s', gmdate( 'Y-m-d H:i:s', time() - self::HELD_DAYS * DAY_IN_SECONDS ) ) );
 		$wpdb->query( $wpdb->prepare( 'DELETE FROM ' . self::table( 'numbers' ) . ' WHERE day < %s', wp_date( 'Y-m-d', time() - 400 * DAY_IN_SECONDS ) ) );
 	}
 
 	public static function report( int $id, string $text ): void {
 		global $wpdb;
 		$wpdb->query( $wpdb->prepare( 'UPDATE ' . self::table( 'pages' ) . " SET reports = reports + 1, report_text = LEFT(CONCAT(%s, '\n', report_text), 3000) WHERE id = %d", $text, $id ) );
+	}
+
+	/** For the daily check of websites. */
+	public static function live_after( int $id, int $limit ): array {
+		global $wpdb;
+		return array_map( array( __CLASS__, 'row' ), $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM ' . self::table( 'pages' ) . " WHERE id > %d AND status = 'live' ORDER BY id LIMIT %d", $id, $limit ) ) );
+	}
+
+	public static function count_reported(): int {
+		global $wpdb;
+		return (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . self::table( 'pages' ) . ' WHERE reports > 0' );
 	}
 
 	/** Reported or switched off, for editors. */

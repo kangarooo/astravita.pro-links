@@ -101,6 +101,20 @@ final class AVL_BuddyPress {
 		}
 	}
 
+	/** Where the button "Profile on…" or "Join the group" leads: array( address, text ), or null. */
+	public static function button( object $page ): ?array {
+		if ( ! self::on() || empty( $page->connect ) ) {
+			return null;
+		}
+		if ( $page->group_id && self::runs_group( $page->user_id, $page->group_id ) ) {
+			$group = groups_get_group( $page->group_id );
+			/* translators: %s: name of the website */
+			return 'hidden' === $group->status ? null : array( bp_get_group_url( $group ), sprintf( __( 'Our group on %s', 'astravita-links' ), get_bloginfo( 'name' ) ) );
+		}
+		/* translators: %s: name of the website */
+		return $page->on_profile ? array( bp_members_get_user_url( $page->user_id ), sprintf( __( 'Profile on %s', 'astravita-links' ), get_bloginfo( 'name' ) ) ) : null;
+	}
+
 	/* Groups */
 
 	public static function runs_group( int $user_id, int $group_id ): bool {

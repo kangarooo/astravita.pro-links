@@ -6,11 +6,12 @@ final class AVL_Page {
 
 	public static function init(): void {
 		add_action( 'init', array( __CLASS__, 'rule' ) );
-		add_filter( 'query_vars', static fn( $v ) => array_merge( $v, array( 'avl_name' ) ) );
+		add_filter( 'query_vars', static fn( $v ) => array_merge( $v, array( 'avl_name', 'avl_card' ) ) );
 		add_action( 'template_redirect', array( __CLASS__, 'show' ), 0 );
 	}
 
 	public static function rule(): void {
+		add_rewrite_rule( '^@([^/]+)/contact\.vcf$', 'index.php?avl_name=$matches[1]&avl_card=1', 'top' );
 		add_rewrite_rule( '^@([^/]+)/?$', 'index.php?avl_name=$matches[1]', 'top' );
 	}
 
@@ -25,6 +26,15 @@ final class AVL_Page {
 		}
 		$name = AVL_Settings::clean_name( rawurldecode( $asked ) );
 		$page = AVL_Store::by_name( $name );
+		if ( ! $page ) {
+			$held = AVL_Store::held( $name );
+			$now  = $held && $held->page_id ? AVL_Store::get( $held->page_id ) : null;
+			if ( AVL_Store::is_public( $now ) ) {
+				nocache_headers();
+				wp_safe_redirect( self::url( $now ), 302 );
+				exit;
+			}
+		}
 		if ( ! AVL_Store::is_public( $page ) ) {
 			global $wp_query;
 			$wp_query->set_404();
@@ -37,6 +47,9 @@ final class AVL_Page {
 			wp_safe_redirect( self::url( $page ), 301 );
 			exit;
 		}
+		if ( get_query_var( 'avl_card' ) ) {
+			self::send_card( $page );
+		}
 		$wait = AVL_Blocks::next_change( $page->blocks );
 		if ( $wait ) {
 			do_action( 'litespeed_control_set_ttl', min( $wait, DAY_IN_SECONDS ) );
@@ -46,6 +59,31 @@ final class AVL_Page {
 		header( 'Referrer-Policy: strict-origin-when-cross-origin' );
 		header( 'X-Content-Type-Options: nosniff' );
 		echo self::html( $page ); // phpcs:ignore -- escaped inside.
+		exit;
+	}
+
+	private static function contacts( object $page ): array {
+		return array_values( array_filter( AVL_Blocks::visible( $page->blocks ), static fn( $b ) => preg_match( '/^(mailto|tel):/', $b['url'] ?? '' ) ) );
+	}
+
+	/** Contact card for the visitor's phone book: only what the page already shows. */
+	private static function send_card( object $page ): void {
+		$safe  = static fn( string $s ) => str_replace( array( '\\', ';', ',', "\r", "\n" ), array( '\\\\', '\\;', '\\,', '', '\\n' ), $s );
+		$name  = $safe( $page->title ?: '@' . $page->name );
+		$lines = array( 'BEGIN:VCARD', 'VERSION:3.0', 'FN:' . $name, 'person' === $page->kind ? "N:;$name;;;" : "N:;;;;\r\nORG:$name" );
+		foreach ( self::contacts( $page ) as $b ) {
+			$lines[] = str_starts_with( $b['url'], 'tel:' ) ? 'TEL:' . substr( $b['url'], 4 ) : 'EMAIL:' . $safe( substr( $b['url'], 7 ) );
+		}
+		if ( '' !== $page->about ) {
+			$lines[] = 'NOTE:' . $safe( $page->about );
+		}
+		array_push( $lines, 'URL:' . self::url( $page ), 'END:VCARD' );
+		status_header( 200 );
+		nocache_headers();
+		header( 'Content-Type: text/vcard; charset=utf-8' );
+		header( 'Content-Disposition: attachment; filename="' . $page->name . '.vcf"' );
+		header( 'X-Content-Type-Options: nosniff' );
+		echo implode( "\r\n", $lines ) . "\r\n"; // phpcs:ignore -- plain text, escaped for vCard.
 		exit;
 	}
 
@@ -115,6 +153,7 @@ final class AVL_Page {
 		$rows   = array_filter( $blocks, static fn( $b ) => 'icon' !== $b['type'] );
 		$url    = self::url( $page );
 		$face   = self::picture( $page );
+		$button = AVL_BuddyPress::button( $page );
 		$about  = '' !== $page->about ? $page->about : sprintf( /* translators: %s: page title */ __( 'Links of %s', 'astravita-links' ), $title );
 		$style  = '' !== $page->color ? '--accent:' . $page->color . ';--on-accent:' . self::on_color( $page->color ) : '';
 		$data   = array(
@@ -152,6 +191,9 @@ final class AVL_Page {
 		<?php if ( ! $preview ) : ?>
 <script type="application/ld+json"><?php echo wp_json_encode( $data, JSON_HEX_TAG | JSON_HEX_AMP | JSON_UNESCAPED_UNICODE ); // phpcs:ignore ?></script>
 <script defer src="<?php echo esc_url( AVL_URL . 'assets/page.js?ver=' . AVL_VERSION ); ?>"></script>
+			<?php if ( $page->moving ) : ?>
+<script defer src="<?php echo esc_url( AVL_URL . 'assets/moving.js?ver=' . AVL_VERSION ); ?>"></script>
+			<?php endif; ?>
 		<?php endif; ?>
 </head>
 <body class="look-<?php echo esc_attr( $page->look ); ?> shape-<?php echo esc_attr( $page->shape ); ?>" style="<?php echo esc_attr( $style ); ?>" data-api="<?php echo esc_url( rest_url( 'astravita/v1/link-pages/' . $page->id ) ); ?>" data-copied="<?php esc_attr_e( 'Link copied', 'astravita-links' ); ?>" data-failed="<?php esc_attr_e( 'Not sent. Try again later.', 'astravita-links' ); ?>">
@@ -169,8 +211,15 @@ final class AVL_Page {
 			<?php endforeach; ?>
 		</ul>
 		<?php endif; ?>
+		<?php if ( self::contacts( $page ) ) : ?>
+		<p class="avl-save"><a href="<?php echo esc_url( user_trailingslashit( $url ) . ( str_contains( $url, '?' ) ? '&avl_card=1' : 'contact.vcf' ) ); ?>" rel="nofollow"><?php esc_html_e( 'Save contact to phone', 'astravita-links' ); ?></a></p>
+		<?php endif; ?>
 	</header>
-	<div class="avl-rows"><?php echo implode( "\n", array_map( array( __CLASS__, 'block' ), $rows ) ); // phpcs:ignore -- escaped inside. ?></div>
+	<div class="avl-rows"><?php echo implode( "\n", array_map( array( __CLASS__, 'block' ), $rows ) ); // phpcs:ignore -- escaped inside. ?>
+		<?php if ( $button ) : ?>
+		<a class="avl-row" href="<?php echo esc_url( $button[0] ); ?>"><span><?php echo esc_html( $button[1] ); ?></span><small><?php echo esc_html( AVL_Blocks::host( $button[0] ) ); ?></small></a>
+		<?php endif; ?>
+	</div>
 </main>
 <footer>
 	<button type="button" data-share><?php esc_html_e( 'Share', 'astravita-links' ); ?></button>

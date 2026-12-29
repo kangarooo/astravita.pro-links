@@ -60,9 +60,13 @@ final class AVL_Rest {
 		if ( '' !== $problem ) {
 			return self::error( 'avl_name', $problem, 400, array( 'field' => 'name' ) );
 		}
-		$blocks = AVL_Blocks::clean( $r['blocks'] );
+		$blocks = AVL_Blocks::clean( $r['blocks'], $from );
 		if ( is_wp_error( $blocks ) ) {
 			return $blocks;
+		}
+		$bad = AVL_Safety::first_bad( $blocks );
+		if ( null !== $bad ) {
+			return self::error( 'avl_danger', __( 'This website is known for viruses or scams, so it cannot be linked. If the website is yours, check it for a hack.', 'astravita-links' ), 400, array( 'row' => $from[ $bad ] ) );
 		}
 		$group = absint( $r['group_id'] );
 		if ( $group && ( ! $old || $old->group_id !== $group ) && ! AVL_BuddyPress::runs_group( $owner, $group ) ) {
@@ -80,6 +84,8 @@ final class AVL_Rest {
 			'color'      => preg_match( '/^#[0-9a-f]{6}$/', $color ) ? $color : '',
 			'group_id'   => $group,
 			'on_profile' => empty( $r['on_profile'] ) ? 0 : 1,
+			'connect'    => empty( $r['connect'] ) ? 0 : 1,
+			'moving'     => empty( $r['moving'] ) ? 0 : 1,
 			// A page switched off by a moderator stays off.
 			'status'     => $old && 'blocked' === $old->status ? 'blocked' : $pick( $r['status'], array( 'live', 'draft' ), 'live' ),
 			'blocks'     => $blocks,
@@ -104,7 +110,10 @@ final class AVL_Rest {
 	}
 
 	public static function change( WP_REST_Request $r ) {
-		$old  = AVL_Store::get( (int) $r['id'] );
+		$old = AVL_Store::get( (int) $r['id'] );
+		if ( '' !== self::text( $r, 'version' ) && self::text( $r, 'version' ) !== AVL_Editor::version( $old ) ) {
+			return self::error( 'avl_newer', __( 'This page was changed in another window. Reload to see the newest version. Your changes here are not saved.', 'astravita-links' ), 409 );
+		}
 		$data = self::clean( $r, $old->user_id, $old );
 		return is_wp_error( $data ) ? $data : self::saved( AVL_Store::save( $data, $old->id ), $r );
 	}
@@ -160,6 +169,9 @@ final class AVL_Rest {
 					'color'    => preg_match( '/^#[0-9a-f]{6}$/', $color ) ? $color : '',
 					'picture'  => $mine ? $old->picture : '',
 					'blocks'   => $rows,
+					'moving'   => 0,
+					'connect'  => empty( $r['connect'] ) ? 0 : 1,
+					'on_profile' => empty( $r['on_profile'] ) ? 0 : 1,
 				),
 				true
 			),
@@ -207,11 +219,16 @@ final class AVL_Rest {
 			return self::error( 'avl_slow', __( 'Too many reports. Try again later.', 'astravita-links' ), 429 );
 		}
 		set_transient( $key, $sent + 1, HOUR_IN_SECONDS );
+		self::add_report( $page, $text );
+		return array( 'ok' => true );
+	}
+
+	/** Writes the report down. The first one for a page is also emailed. */
+	public static function add_report( object $page, string $text ): void {
 		AVL_Store::report( $page->id, $text );
 		if ( 0 === $page->reports ) {
 			/* translators: 1: address of the page, 2: text of the report, 3: address where it is checked */
 			wp_mail( get_option( 'admin_email' ), __( 'A link page was reported', 'astravita-links' ), sprintf( __( "Page: %1\$s\nReason: %2\$s\nCheck it: %3\$s", 'astravita-links' ), AVL_Page::url( $page ), $text, admin_url( 'admin.php?page=avl-pages' ) ) );
 		}
-		return array( 'ok' => true );
 	}
 }

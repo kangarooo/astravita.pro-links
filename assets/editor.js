@@ -66,6 +66,15 @@
 		];
 	};
 
+	/* Views on each of 30 days. The same number stands in words beside it. */
+	const chart = p => {
+		const top = Math.max(...p.days);
+		if (!top) return null;
+		const box = h('div', { className: 'avl-days', role: 'img', ariaLabel: t.chart.replace('%s', top) });
+		box.append(...p.days.map(n => h('i', { style: `height:${Math.max(n ? 6 : 2, n / top * 100)}%`, title: String(n) })));
+		return box;
+	};
+
 	/* All my pages */
 	const list = () => {
 		dirty = false;
@@ -74,7 +83,7 @@
 			h('ul', { className: 'avl-mine' }, pages.map(p => h('li', {},
 				h('h3', {}, p.title || '@' + p.name, ' ', p.status !== 'live' && h('span', { className: 'avl-tag' }, t[p.status])),
 				h('p', {}, cfg.base + p.name),
-				h('p', { className: 'avl-dim' }, t.numbers.replace('%1$s', p.views).replace('%2$s', p.opened)),
+				h('p', { className: 'avl-dim' }, t.numbers.replace('%1$s', p.views).replace('%2$s', p.opened)), chart(p),
 				h('div', { className: 'avl-do' }, btn(t.change, () => edit(p), 'avl-btn--main')),
 				p.status === 'live' && tools(p),
 			))),
@@ -83,13 +92,13 @@
 	};
 
 	/* One page */
-	const edit = (old, done) => {
+	const edit = (old, done, filled) => {
 		dirty = false;
-		const p = old ? structuredClone(old) : {
+		const p = filled || (old ? structuredClone(old) : {
 			id: 0, name: pages.length ? '' : cfg.suggest, title: pages.length ? '' : cfg.title, about: '', kind: 'person', look: 'night', shape: 'round', color: '',
-			group_id: 0, on_profile: true, status: 'live', has_pic: false, blocks: [{ type: 'link', label: '', url: '' }],
-		};
-		let share = false, picture = null, wrong = -1, wait, order = 0;
+			group_id: 0, on_profile: true, connect: cfg.bp, moving: true, status: 'live', has_pic: false, blocks: [{ type: 'link', label: '', url: '' }],
+		});
+		let share = false, picture = null, wrong = -1, wrongText = '', wait, order = 0;
 
 		const frame = h('iframe', { title: t.preview, sandbox: 'allow-same-origin' });
 		const show = () => { clearTimeout(wait); wait = setTimeout(async () => {
@@ -108,7 +117,7 @@
 			const r = await api('/name' + query({ name: asked, page: p.id }), 'GET').catch(() => null);
 			if (!r || asked !== nameIn.value) return;
 			nameSay.className = r.problem ? 'avl-error' : 'avl-dim';
-			nameSay.textContent = r.problem || (p.id && r.name === old.name ? '' : `${cfg.base}${r.name} · ${t.free}`);
+			nameSay.textContent = r.problem || (p.id && r.name === old.name ? '' : `${cfg.base}${r.name} · ${t.free}${p.id ? ' ' + t.oldName : ''}`);
 		};
 		const nameIn = h('input', { className: 'avl-name-in', value: p.name, maxLength: 40, autocomplete: 'off', autocapitalize: 'none', spellcheck: false, 'aria-describedby': 'avl-name-say', oninput: e => {
 			p.name = e.target.value; touch(); clearTimeout(nameWait); nameWait = setTimeout(checkName, 400);
@@ -176,7 +185,8 @@
 					h('div', { className: 'avl-top' }, h('b', {}, t[b.type]),
 						btn('↑', () => move(i, i - 1, '.is-up'), 'avl-sq is-up', { ariaLabel: t.up, title: t.up, disabled: i === 0 }),
 						btn('↓', () => move(i, i + 1, '.is-down'), 'avl-sq is-down', { ariaLabel: t.down, title: t.down, disabled: i === p.blocks.length - 1 }),
-						btn('✕', () => { p.blocks.splice(i, 1); wrong = -1; draw(); touch(); }, 'avl-sq', { ariaLabel: t.remove, title: t.remove })),
+						btn('✕', () => { p.blocks.splice(i, 1); wrong = -1; draw(); touch(); (rows.children[Math.min(i, p.blocks.length - 1)]?.querySelector('input,textarea') || addFirst).focus(); }, 'avl-sq', { ariaLabel: t.remove, title: t.remove })),
+					i === wrong ? h('p', { className: 'avl-error', id: 'avl-wrong' }, wrongText) : '', b.bad ? h('p', { className: 'avl-error' }, t.bad) : '',
 					...bodies[b.type](),
 					b.opened ? h('p', { className: 'avl-dim' }, t.opened.replace('%s', b.opened)) : ''));
 			return li;
@@ -196,6 +206,23 @@
 			}
 			many.value = ''; paste.hidden = true; draw(); touch();
 		})));
+
+		const addFirst = btn(t.link, () => add('link'));
+
+		/* Filling in from a file made by "Download my links" */
+		const backup = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async () => {
+			try {
+				const data = JSON.parse(await backup.files[0].text());
+				if (!Array.isArray(data.blocks)) throw 0;
+				p.blocks = data.blocks.filter(b => t[b?.type]).slice(0, cfg.maxBlocks).map(({ id, opened, bad, ...b }) => b);
+				for (const k of ['title', 'about']) if (typeof data[k] === 'string') p[k] = data[k];
+				for (const [k, all] of [['kind', cfg.kinds], ['look', cfg.looks]]) if (all[data[k]]) p[k] = data[k];
+				if (['round', 'soft', 'square'].includes(data.shape)) p.shape = data.shape;
+				if (/^#[0-9a-f]{6}$/.test(data.color)) p.color = data.color;
+				edit(p.id ? pages.find(x => x.id === p.id) : null, false, p);
+			} catch { tell(t.restoreBad, true); }
+			backup.value = '';
+		} });
 
 		/* Look */
 		const radio = (name, key, val, inner) => h('label', { className: name === 'look' ? 'avl-look' : 'avl-check' }, h('input', { type: 'radio', name: 'avl-' + name, checked: p[key] === val, onchange: () => { p[key] = val; touch(); } }), ...inner);
@@ -234,7 +261,12 @@
 			} catch (err) {
 				if (p.id && !old) old = pages.find(x => x.id === p.id);
 				tell(err.message, true);
-				if (Number.isInteger(err.info.row)) { wrong = err.info.row; draw(); rows.children[wrong]?.scrollIntoView({ block: 'center' }); }
+				if (Number.isInteger(err.info.row)) {
+					wrong = err.info.row; wrongText = err.message; draw();
+					const field = rows.children[wrong]?.querySelector('input[inputmode=url]') || rows.children[wrong]?.querySelector('input,textarea');
+					field?.setAttribute('aria-invalid', 'true'); field?.setAttribute('aria-describedby', 'avl-wrong'); field?.focus({ preventScroll: true });
+					rows.children[wrong]?.scrollIntoView({ block: 'center' });
+				}
 				if (err.info.field === 'name') { nameSay.className = 'avl-error'; nameSay.textContent = err.message; nameIn.focus(); }
 			}
 			save.disabled = false;
@@ -250,27 +282,39 @@
 				field(t.kind, h('select', { onchange: e => { p.kind = e.target.value; touch(); } }, Object.entries(cfg.kinds).map(([k, l]) => h('option', { value: k, selected: k === p.kind }, l)))),
 				h('div', {}, field(t.picture, file), h('p', { className: 'avl-dim' }, cfg.bp ? t.pictureOwn : ''), pictureDel)),
 			h('div', { className: 'avl-part' }, h('h2', {}, t.links), rows,
-				h('div', { className: 'avl-do' }, h('span', {}, t.add), ['link', 'icon', 'head', 'text', 'embed'].map(k => btn(t[k], () => add(k)))),
-				h('div', {}, btn(t.paste, () => { paste.hidden = !paste.hidden; if (!paste.hidden) many.focus(); }, 'avl-text')), paste),
+				h('div', { className: 'avl-do' }, h('span', {}, t.add), addFirst, ['icon', 'head', 'text', 'embed'].map(k => btn(t[k], () => add(k)))),
+				h('div', { className: 'avl-do' }, btn(t.paste, () => { paste.hidden = !paste.hidden; if (!paste.hidden) many.focus(); }, 'avl-text'), btn(t.restore, () => backup.click(), 'avl-text'), backup), paste),
 			h('div', { className: 'avl-part' }, h('h2', {}, t.looks),
 				h('div', { className: 'avl-looks', role: 'radiogroup', ariaLabel: t.looks }, Object.entries(cfg.looks).map(([k, l]) => radio('look', 'look', k, [h('i', { className: 'is-' + k }), l]))),
 				h('div', { role: 'radiogroup', ariaLabel: t.shape }, h('p', {}, h('b', {}, t.shape)), h('div', { className: 'avl-do' }, ['round', 'soft', 'square'].map(k => radio('shape', 'shape', k, [t[k]])))),
+				check(t.moving, p.moving, v => { p.moving = v; touch(); }),
 				h('div', { className: 'avl-do' }, check(t.color, !!p.color, v => { color.disabled = !v; p.color = v ? color.value : ''; touch(); }), color)),
 			h('div', { className: 'avl-part' }, h('h2', {}, t.where),
 				p.status === 'blocked' ? h('p', { className: 'avl-error' }, t.blocked) : check(t.live, p.status === 'live', v => { p.status = v ? 'live' : 'draft'; touch(); }),
 				cfg.bp && check(t.onProfile, p.on_profile, v => { p.on_profile = v; touch(); }),
+				cfg.bp && check(t.connect, p.connect, v => { p.connect = v; touch(); }),
 				cfg.groups.length || p.group_id ? field(t.group, h('select', { onchange: e => { p.group_id = +e.target.value; touch(); } }, h('option', { value: 0 }, t.noGroup), cfg.groups.map(g => h('option', { value: g.id, selected: g.id === p.group_id }, g.name)))) : '',
 				cfg.feed && h('label', { className: 'avl-check avl-share' }, shareBox(), t.share)),
 			p.id ? h('div', { className: 'avl-do' },
-				btn(t.download, () => saveFile(`links-${p.name}.json`, 'application/json', JSON.stringify(old, null, 2)), 'avl-text'),
+				btn(t.download, () => saveFile(`links-${p.name}.json`, 'application/json', JSON.stringify((({ version, days, id, ...rest }) => rest)(old), null, 2)), 'avl-text'),
 				btn(t.delete, async () => {
 					if (!confirm(t.sure)) return;
 					try { await api('/' + p.id, 'DELETE'); pages = pages.filter(x => x.id !== p.id); list(); } catch (e) { tell(e.message, true); }
 				}, 'avl-text')) : '',
-			h('div', { className: 'avl-save' }, save, say));
+			h('div', { className: 'avl-save' }, save, btn(t.preview, () => peek(true), 'avl-peek'), say));
 
+		/* On a phone the preview opens over the form. */
+		const shut = btn(t.close, () => peek(false), 'avl-shut');
+		const see = h('div', { className: 'avl-see' }, h('p', { className: 'avl-dim' }, t.preview), frame, shut);
+		see.addEventListener('keydown', e => { if (e.key === 'Escape') peek(false); });
+		const peek = on => {
+			see.classList.toggle('is-open', on); form.inert = on; document.documentElement.classList.toggle('avl-still', on);
+			(on ? shut : form.querySelector('.avl-peek')).focus();
+		};
+		document.documentElement.classList.remove('avl-still');
 		draw();
-		root.replaceChildren(h('div', { className: 'avl-edit' }, form, h('div', { className: 'avl-see' }, h('p', { className: 'avl-dim' }, t.preview), frame)));
+		root.replaceChildren(h('div', { className: 'avl-edit' }, form, see));
+		if (filled) dirty = true;
 		// The bar with "Save" stands on the page's own ground colour.
 		for (let el = root; el; el = el.parentElement) {
 			const c = getComputedStyle(el).backgroundColor;

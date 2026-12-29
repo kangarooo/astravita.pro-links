@@ -87,6 +87,20 @@
 .avl-say{flex:1 1 14rem;overflow-wrap:anywhere}
 .avl-see{display:grid;gap:.6rem;justify-items:center}
 .avl-see iframe{width:100%;max-width:340px;height:640px;border:8px solid #11131a;border-radius:36px;background:#fff;box-shadow:0 0 0 1px var(--avl-line)}
+/* 30 days */
+.avl-days{display:flex;align-items:flex-end;gap:3px;height:56px;max-width:380px}
+.avl-days i{flex:1;background:var(--avl-accent);border-radius:2px 2px 0 0}
+
+.avl .avl-shut.avl-shut{display:none}
+@media (min-width:960px){.avl .avl-peek.avl-peek{display:none}}
+@media (max-width:959px){
+	.avl .avl-see{display:none}
+	.avl .avl-see.is-open{display:grid;position:fixed;inset:0;z-index:99999;grid-template-rows:1fr auto;align-items:center;gap:12px;padding:12px;background:var(--avl-ground,Canvas)}
+	.avl-see.is-open p{display:none}
+	.avl-see.is-open iframe{height:100%;border-width:5px;border-radius:26px}
+	.avl .is-open .avl-shut.avl-shut{display:inline-flex}
+	.avl-still,.avl-still body{overflow:hidden}
+}
 @container (min-width:520px){.avl-two{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
 @media (min-width:960px){.avl-edit{grid-template-columns:minmax(0,1fr) 340px}.avl-see{position:sticky;top:110px}}
 

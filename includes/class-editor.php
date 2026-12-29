@@ -49,6 +49,11 @@ final class AVL_Editor {
 		);
 	}
 
+	/** Changes whenever something the member can edit changes. */
+	public static function version( object $p ): string {
+		return substr( md5( (string) wp_json_encode( array( $p->name, $p->title, $p->about, $p->kind, $p->look, $p->shape, $p->color, $p->group_id, $p->on_profile, $p->connect, $p->moving, $p->status, $p->picture, $p->blocks ) ) ), 0, 12 );
+	}
+
 	/** One page for the editor. */
 	public static function data( object $page ): array {
 		$n      = AVL_Store::numbers( $page->id );
@@ -76,6 +81,10 @@ final class AVL_Editor {
 			'color'      => $page->color,
 			'group_id'   => $page->group_id,
 			'on_profile' => (bool) $page->on_profile,
+			'connect'    => (bool) $page->connect,
+			'moving'     => (bool) $page->moving,
+			'version'    => self::version( $page ),
+			'days'       => AVL_Store::views_by_day( $page->id ),
 			'status'     => $page->status,
 			'has_pic'    => '' !== $page->picture,
 			'url'        => AVL_Page::url( $page ),
@@ -147,7 +156,7 @@ final class AVL_Editor {
 			'new'        => __( 'New page', 'astravita-links' ),
 			'first'      => __( 'Make your first link page', 'astravita-links' ),
 			'yours'      => __( 'Your link pages', 'astravita-links' ),
-			'change'     => __( 'Change', 'astravita-links' ),
+			'change'     => __( 'Edit', 'astravita-links' ),
 			'open'       => __( 'Open page', 'astravita-links' ),
 			'copy'       => __( 'Copy address', 'astravita-links' ),
 			'copied'     => __( 'Copied', 'astravita-links' ),
@@ -207,9 +216,18 @@ final class AVL_Editor {
 			'saved'      => __( 'Saved. Your page is ready:', 'astravita-links' ),
 			'savedDraft' => __( 'Saved. The page is hidden, only you see it here.', 'astravita-links' ),
 			'delete'     => __( 'Delete page', 'astravita-links' ),
-			'sure'       => __( 'Delete this page and its numbers? This cannot be undone. Its address becomes free for others.', 'astravita-links' ),
+			'sure'       => __( 'Delete this page and its numbers? This cannot be undone. The address stops working and is kept for you for 90 days.', 'astravita-links' ),
 			'leave'      => __( 'Leave without saving?', 'astravita-links' ),
 			'download'   => __( 'Download my links', 'astravita-links' ),
+			'restore'    => __( 'Fill in from a downloaded file', 'astravita-links' ),
+			'restoreBad' => __( 'This is not a file downloaded from here.', 'astravita-links' ),
+			'connect'    => __( 'Add a button to my AstraVita profile or group', 'astravita-links' ),
+			'moving'     => __( 'Moving background', 'astravita-links' ),
+			'oldName'    => __( 'The old address will lead here too.', 'astravita-links' ),
+			'bad'        => __( 'This website is now known for viruses or scams, so the link is hidden.', 'astravita-links' ),
+			'close'      => __( 'Close', 'astravita-links' ),
+			/* translators: %s: highest number of views in one day */
+			'chart'      => __( 'Views on each day, up to %s', 'astravita-links' ),
 			'preview'    => __( 'Preview', 'astravita-links' ),
 			'error'      => __( 'Something went wrong. Check your connection and try again.', 'astravita-links' ),
 		);

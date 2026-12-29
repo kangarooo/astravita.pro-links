@@ -13,7 +13,8 @@ final class AVL_Blocks {
 	);
 
 	/** Cleans everything a member sent. The error says which row is wrong. */
-	public static function clean( $rows ) {
+	public static function clean( $rows, ?array &$from = null ) {
+		$from = array(); // Which row each result came from.
 		$out  = array();
 		$seen = array();
 		foreach ( array_slice( array_values( (array) $rows ), 0, AVL_Settings::MAX_BLOCKS + 1 ) as $i => $row ) {
@@ -31,7 +32,8 @@ final class AVL_Blocks {
 				if ( '' === $b['label'] ) {
 					continue;
 				}
-				$out[] = $b;
+				$out[]  = $b;
+				$from[] = $i;
 				continue;
 			}
 			if ( '' === $url && '' === $b['label'] ) {
@@ -55,7 +57,8 @@ final class AVL_Blocks {
 					return new WP_Error( 'avl_time', __( 'The link must end after it starts.', 'astravita-links' ), array( 'status' => 400, 'row' => $i ) );
 				}
 			}
-			$out[] = $b;
+			$out[]  = $b;
+			$from[] = $i;
 		}
 		if ( count( $out ) > AVL_Settings::MAX_BLOCKS ) {
 			/* translators: %d: number */
@@ -103,6 +106,9 @@ final class AVL_Blocks {
 			if ( $host === $blocked || str_ends_with( $host, '.' . $blocked ) ) {
 				return new WP_Error( 'avl_blocked', __( 'Links to this website are not allowed here.', 'astravita-links' ), array( 'status' => 400 ) );
 			}
+		}
+		if ( AVL_Safety::is_shortener( preg_replace( '/^www\./', '', $host ) ) ) {
+			return new WP_Error( 'avl_short', __( 'Short links hide where they lead. Paste the full address instead.', 'astravita-links' ), array( 'status' => 400 ) );
 		}
 		$ok = apply_filters( 'avl_check_url', true, $url, $host );
 		if ( is_wp_error( $ok ) ) {
@@ -176,7 +182,7 @@ final class AVL_Blocks {
 	/** Rows a visitor sees now. */
 	public static function visible( array $blocks ): array {
 		$now = time();
-		return array_values( array_filter( $blocks, static fn( $b ) => ( empty( $b['from'] ) || $b['from'] <= $now ) && ( empty( $b['to'] ) || $b['to'] > $now ) ) );
+		return array_values( array_filter( $blocks, static fn( $b ) => empty( $b['bad'] ) && ( empty( $b['from'] ) || $b['from'] <= $now ) && ( empty( $b['to'] ) || $b['to'] > $now ) ) );
 	}
 
 	/** Seconds until a planned link appears or ends, so a page cache does not keep the old page. 0 = nothing planned. */

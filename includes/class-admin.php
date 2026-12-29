@@ -14,7 +14,7 @@ final class AVL_Admin {
 		if ( empty( $GLOBALS['admin_page_hooks']['astravita'] ) ) {
 			add_menu_page( 'AstraVita', 'AstraVita', 'edit_others_posts', 'astravita', '__return_null', 'dashicons-star-filled', 26 );
 		}
-		$n = count( array_filter( AVL_Store::queue(), static fn( $p ) => $p->reports > 0 ) );
+		$n = AVL_Store::count_reported();
 		add_submenu_page( 'astravita', __( 'Link pages', 'astravita-links' ), __( 'Link pages', 'astravita-links' ) . ( $n ? " <span class='awaiting-mod'>$n</span>" : '' ), 'edit_others_posts', 'avl-pages', array( __CLASS__, 'pages' ) );
 		add_submenu_page( 'astravita', __( 'Link page settings', 'astravita-links' ), __( 'Link page settings', 'astravita-links' ), 'manage_options', 'avl-settings', array( __CLASS__, 'settings' ) );
 		remove_submenu_page( 'astravita', 'astravita' );
@@ -76,8 +76,8 @@ final class AVL_Admin {
 		if ( ! current_user_can( 'edit_others_posts' ) ) {
 			wp_die( '', '', array( 'response' => 403 ) );
 		}
-		$page = AVL_Store::get( (int) ( $_POST['id'] ?? 0 ) );
-		$do   = sanitize_key( $_POST['do'] ?? '' );
+		$page = AVL_Store::get( absint( wp_unslash( $_POST['id'] ?? 0 ) ) );
+		$do   = sanitize_key( wp_unslash( $_POST['do'] ?? '' ) );
 		if ( $page && 'block' === $do ) {
 			AVL_Store::save( array( 'status' => 'blocked', 'reports' => 0 ), $page->id );
 		} elseif ( $page && 'live' === $do ) {
@@ -103,7 +103,12 @@ final class AVL_Admin {
 			<tr><th><?php esc_html_e( 'Reserved names', 'astravita-links' ); ?></th><td><textarea class="large-text" rows="6" name="avl_settings[reserved]"><?php echo esc_textarea( $get( 'reserved' ) ); ?></textarea>
 				<p class="description"><?php esc_html_e( 'One on each line. Latvian cities, authorities, banks, big networks and AstraVita names are already reserved. Editors can still use a reserved name.', 'astravita-links' ); ?></p></td></tr>
 			<tr><th><?php esc_html_e( 'Websites that cannot be linked', 'astravita-links' ); ?></th><td><textarea class="large-text" rows="6" name="avl_settings[blocked]"><?php echo esc_textarea( $get( 'blocked' ) ); ?></textarea>
-				<p class="description"><?php esc_html_e( 'One on each line, for example bit.ly. This also covers its subdomains. Links saved earlier stay until the page is saved again.', 'astravita-links' ); ?></p></td></tr>
+				<p class="description"><?php esc_html_e( 'One on each line, for example example.com. This also covers its subdomains. Links saved earlier stay until the page is saved again.', 'astravita-links' ); ?></p></td></tr>
+			<tr><th><?php esc_html_e( 'Safety', 'astravita-links' ); ?></th><td>
+				<label><input type="checkbox" name="avl_settings[check_sites]" value="1" <?php checked( $get( 'check_sites' ) ); ?>> <?php esc_html_e( 'Refuse websites known for viruses and scams', 'astravita-links' ); ?></label>
+				<p class="description"><?php esc_html_e( 'Asks Cloudflare\'s free protective DNS when a page is saved, and checks saved links again every few days. Only the name of the website is sent.', 'astravita-links' ); ?></p>
+				<label><input type="checkbox" name="avl_settings[shorteners]" value="1" <?php checked( $get( 'shorteners' ) ); ?>> <?php esc_html_e( 'Allow short links such as bit.ly', 'astravita-links' ); ?></label>
+				<p class="description"><?php esc_html_e( 'They hide where a link leads, so they are refused unless you allow them.', 'astravita-links' ); ?></p></td></tr>
 		</table><?php submit_button(); ?></form></div>
 		<?php
 	}
