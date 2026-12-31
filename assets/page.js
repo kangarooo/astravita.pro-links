@@ -25,7 +25,8 @@
 
 	const share = document.querySelector('[data-share]');
 	share.addEventListener('click', async () => {
-		const url = document.querySelector('link[rel=canonical]').href;
+		const page = document.querySelector('link[rel=canonical]').href;
+		const url = window.avrfLink ? window.avrfLink(page, navigator.share ? 'native' : 'copy', document.title) : page; // AstraVita Referral: a new link for each share.
 		if (navigator.share) { navigator.share({ title: document.title, url }).catch(() => {}); return; }
 		try { await navigator.clipboard.writeText(url); } catch { prompt('', url); return; }
 		const old = share.textContent;

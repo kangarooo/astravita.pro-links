@@ -3,7 +3,7 @@
  * Plugin Name:       AstraVita Links
  * Plugin URI:        https://github.com/kangarooo/astravita.pro-links
  * Description:       Members make their own link pages (like Linktree) at /@name. The pages and all their links also show on the member's BuddyPress profile and in groups.
- * Version:           0.2.1
+ * Version:           0.2.2
  * Requires at least: 6.5
  * Requires PHP:      8.1
  * Author:            AstraVita
@@ -14,7 +14,7 @@
 
 defined( 'ABSPATH' ) || exit;
 
-const AVL_VERSION = '0.2.1';
+const AVL_VERSION = '0.2.2';
 define( 'AVL_DIR', plugin_dir_path( __FILE__ ) );
 define( 'AVL_URL', plugin_dir_url( __FILE__ ) );
 

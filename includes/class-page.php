@@ -233,6 +233,11 @@ final class AVL_Page {
 	</details>
 	<a href="<?php echo esc_url( AVL_Editor::url() ); ?>"><?php /* translators: %s: name of the website */ echo esc_html( sprintf( __( 'Make your own page on %s', 'astravita-links' ), get_bloginfo( 'name' ) ) ); ?></a>
 </footer>
+		<?php
+		if ( ! $preview ) {
+			do_action( 'avl_page_end', $page ); // This page has no wp_footer. AstraVita Referral uses it.
+		}
+		?>
 </body>
 </html>
 		<?php
