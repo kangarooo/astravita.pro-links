@@ -21,6 +21,7 @@ final class AVL_Store {
 	}
 
 	public static function maybe_install(): void {
+		self::one_page();
 		if ( self::DB === get_option( 'avl_db' ) ) {
 			return;
 		}
@@ -88,6 +89,19 @@ final class AVL_Store {
 		}
 		flush_rewrite_rules( false );
 		update_option( 'avl_db', self::DB );
+	}
+
+	/** Two visits at the moment of installing made /links/ and /links-2/, and the second one was used. */
+	private static function one_page(): void {
+		if ( get_option( 'avl_one_page' ) ) {
+			return;
+		}
+		$used = get_post( (int) get_option( 'avl_page' ) );
+		$page = get_page_by_path( 'links' );
+		if ( $used && $page && preg_match( '/^links-\d+$/', $used->post_name ) && 'publish' === $page->post_status && has_shortcode( $page->post_content, 'astravita_links' ) ) {
+			update_option( 'avl_page', $page->ID );
+		}
+		update_option( 'avl_one_page', 1 );
 	}
 
 	private static function row( ?object $r ): ?object {

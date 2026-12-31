@@ -6,12 +6,23 @@ final class AVL_Editor {
 
 	public static function init(): void {
 		add_shortcode( 'astravita_links', array( __CLASS__, 'show' ) );
+		add_action( 'template_redirect', array( __CLASS__, 'old_address' ), 0 );
 		add_action( 'template_redirect', array( __CLASS__, 'no_cache_for_members' ) );
 	}
 
 	public static function url(): string {
 		$id = (int) get_option( 'avl_page' );
 		return $id && 'publish' === get_post_status( $id ) ? (string) get_permalink( $id ) : home_url( '/' );
+	}
+
+	/** /links-2/ was the same page a second time. */
+	public static function old_address(): void {
+		global $wp;
+		$id = (int) get_option( 'avl_page' );
+		if ( 'links-2' === trim( (string) $wp->request, '/' ) && ! is_page( $id ?: -1 ) && $id && 'publish' === get_post_status( $id ) ) {
+			wp_safe_redirect( self::url(), 301 );
+			exit;
+		}
 	}
 
 	/** The page of a logged-in member holds a personal key, so page caches must not store it. */
