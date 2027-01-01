@@ -56,3 +56,6 @@ Run only on a test site: it deletes all link pages first.
 Market research: [docs/COMPETITORS.md](docs/COMPETITORS.md)
 
 Includes [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) (MIT) and the fonts Unbounded and Manrope (SIL Open Font License).
+
+## 0.3.0: astravita.pro/username
+Profiles stand right after the domain: `/anna/` in place of `/members/anna/`, also `/anna/friends/` and every other part. Old addresses still work and lead to the short ones. Pages, posts and every other address of the site come first: a member with such a name keeps `/members/name/`, and nobody can register a name like that any more. `/@name` is still the link page. Off: `add_filter( 'avl_short_names', '__return_false' )`. Test: `tests/short.py`.
