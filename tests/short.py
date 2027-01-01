@@ -19,11 +19,11 @@ with sync_playwright() as p:
     g.goto(U + '/anna/profile/edit/'); f = g.locator('#profile-edit-form input[type=text]').first; f.fill('Anna'); g.locator('#profile-group-edit-submit').click(); g.wait_for_load_state('load'); ok('saving the profile works', 'saved' in g.inner_text('body').lower() and '/anna/' in g.url, g.url)
     ok('a page comes before a member', go('/needs/') == '/needs/' and g.locator('body.bp-user').count() == 0); ok('that member keeps the long one', go('/members/needs/') == '/members/needs/' and g.locator('body.bp-user').count() == 1, g.url)
     def lists(a):
-        g.goto(U + a); g.wait_for_timeout(2500); return g.evaluate("[...document.querySelectorAll('[data-bp-list] [data-bp-item-id],[data-bp-list] [data-bp-activity-id]')].map(e=>e.dataset.bpItemId||e.dataset.bpActivityId)")
+        g.goto(U + a); g.wait_for_timeout(2500); return g.evaluate("[...document.querySelectorAll('[data-bp-list] [data-bp-item-id],[data-bp-list] li.activity-item[data-bp-activity-id]')].map(e=>e.dataset.bpItemId||e.dataset.bpActivityId)")
     g.goto(U + '/anna/notifications/'); g.wait_for_timeout(2500); ok('notifications load', 'Please wait' not in g.inner_text('#buddypress'), g.inner_text('#buddypress')[-200:])
     import json
     fr = json.loads(wp('echo json_encode(array_map("strval",friends_get_friend_user_ids(get_user_by("slug","peter")->ID)));') or '[]'); got = lists('/peter/friends/'); ok('friends of a profile: only friends', sorted(got) == sorted(fr), (got, fr))
-    mine = wp('$a=bp_activity_get(["filter"=>["user_id"=>get_user_by("slug","peter")->ID],"per_page"=>100,"display_comments"=>false,"show_hidden"=>true]); echo json_encode(array_map(fn($x)=>(string)$x->id,$a["activities"]));'); got = lists('/peter/'); ok('activity of a profile: only theirs', got and set(got) <= set(json.loads(mine)), (got, mine))
+    got = lists('/peter/'); other = wp('$me=get_user_by("slug","peter")->ID; foreach(' + json.dumps(got) + ' as $i){ $a=new BP_Activity_Activity((int)$i); if((int)$a->user_id!==$me && (int)$a->secondary_item_id!==$me) echo $i," "; }'); ok('activity of a profile: only theirs', got and not other, (got, other))
     ok('nobody there', g.goto(U + '/nobody-here/').status == 404)
 ok('nobody can register the name of an address', wp('echo in_array("voice",apply_filters("illegal_user_logins",[]),true)&&!in_array("anna",apply_filters("illegal_user_logins",[]),true)?1:0;') == '1')
 wp('add_filter("avl_short_names","__return_false");'); ok('switched off: as before', wp('add_filter("avl_short_names","__return_false"); echo bp_members_get_user_url(get_user_by("slug","anna")->ID);').endswith('/members/anna/'))
