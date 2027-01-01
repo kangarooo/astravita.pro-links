@@ -8,6 +8,7 @@ def ok(what, cond, got=''):
     print('ok  ' if cond else 'FAIL', what, '' if cond else repr(got)[:500]); bad.append(what) if not cond else None
 def wp(c): return subprocess.run([WP, 'eval', c], capture_output=True, text=True).stdout.strip()
 wp('if(!username_exists("needs")) wp_create_user("needs","needs","needs@example.com");')
+ok('the test server is like a real one (no PATH_INFO)', subprocess.run(['curl', '-s', '--noproxy', '127.0.0.1', '-o', '/dev/null', '-w', '%{num_redirects}', '-L', '--max-redirs', '5', U + '/anna/'], capture_output=True, text=True).stdout == '0')
 with sync_playwright() as p:
     g = p.chromium.launch().new_page(); g.goto(U + '/wp-login.php'); g.fill('#user_login', 'anna'); g.fill('#user_pass', 'anna'); g.click('#wp-submit'); g.wait_for_load_state('load')
     go = lambda a: (g.goto(U + a), g.url.replace(U, ''))[1]

@@ -77,7 +77,10 @@ final class AVL_Short {
 		}
 		$user = get_userdata( bp_displayed_user_id() );
 		$long = trailingslashit( buddypress()->members->root_slug ?? 'members' ) . ( $user ? $user->user_nicename : '' );
-		$path = ltrim( (string) ( $GLOBALS['wp']->request ?? '' ), '/' );
+		// What the browser asked for. Not $wp->request: for a short address BuddyPress writes the long one there, and we would lead in circles.
+		$path = rawurldecode( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- only compared.
+		$home = (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH );
+		$path = trim( str_starts_with( $path, $home ) ? substr( $path, strlen( $home ) ) : $path, '/' );
 		if ( $user && self::free( $user->user_nicename ) && ( $path === $long || str_starts_with( $path, $long . '/' ) ) ) {
 			$ask = (string) ( $_SERVER['QUERY_STRING'] ?? '' ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- wp_safe_redirect() cleans it.
 			wp_safe_redirect( home_url( user_trailingslashit( $user->user_nicename . substr( $path, strlen( $long ) ) ) ) . ( '' !== $ask ? '?' . $ask : '' ), 302 );
