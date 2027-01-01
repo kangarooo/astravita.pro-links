@@ -55,7 +55,13 @@ final class AVL_Short {
 
 	/** Only for a request whose first word is a member, and nothing else. */
 	public static function asked( $on ) {
-		$first = strtolower( (string) strtok( ltrim( (string) ( $GLOBALS['wp']->request ?? '' ), '/' ), '/' ) );
+		$path = (string) ( $GLOBALS['wp']->request ?? '' );
+		if ( '' === $path && wp_doing_ajax() ) { // BuddyPress loads its lists in the background and puts the page they stand on here; without this a list on a profile shows everybody.
+			$path = rawurldecode( (string) wp_parse_url( (string) ( $_SERVER['REQUEST_URI'] ?? '' ), PHP_URL_PATH ) ); // phpcs:ignore WordPress.Security.ValidatedSanitizedInput -- only compared.
+			$home = (string) wp_parse_url( home_url( '/' ), PHP_URL_PATH );
+			$path = str_starts_with( $path, $home ) ? substr( $path, strlen( $home ) ) : $path;
+		}
+		$first = strtolower( (string) strtok( ltrim( $path, '/' ), '/' ) );
 		return $on || ( '' !== $first && self::free( $first ) && get_user_by( 'slug', $first ) );
 	}
 
